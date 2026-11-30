@@ -5,7 +5,7 @@
 <meta name="robots" content="noindex,nofollow">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sadqa for Amani</title>
+<title>Infaq for Amani · Zakat &amp; Sadqa</title>
 <style>
   :root{
     --bg:#f6f2ea; --card:#ffffff; --ink:#1d2a26; --muted:#66736e; --line:#e6dfd2;
@@ -183,7 +183,7 @@ function load(){
 function render(){
   var s=V.summary, admin=V.role==='admin';
   var h='';
-  h+='<header><div class="brand"><div class="ar">صدقة</div><h1>Sadqa for '+esc(V.beneficiary)+'</h1>'+
+  h+='<header><div class="brand"><div class="ar">إنفاق</div><h1>Infaq for '+esc(V.beneficiary)+'</h1><div class="small muted" style="margin-top:2px">Zakat &amp; Sadqa · spending in the way of Allah</div>'+
      '<p>'+(admin?'Admin view — you can see names and add entries':'Assalamu alaikum, '+esc(V.name)+'. JazakAllah khair for your support.')+'</p></div>'+
      '<span class="pill'+(admin?' gold':'')+'">'+(admin?'Admin':'Private link · '+esc(V.name))+'</span></header>';
 
@@ -381,7 +381,7 @@ function adminDonations(){
 function adminDonors(){
   var h='<section><h2>Donor links <span class="count">send each person only their own link</span></h2><div class="card tablecard"><table><thead><tr><th>Donor</th><th class="num">Total</th><th>Private link</th></tr></thead><tbody>';
   (V.donors||[]).forEach(function(x,i){
-    var msg='Assalamu alaikum '+x.name+', here is your private link to see your Sadqa contributions for '+V.beneficiary+' and the current balance: '+x.link;
+    var msg='Assalamu alaikum '+x.name+', here is your private link to see your contributions (Zakat & Sadqa) for '+V.beneficiary+' and the current balance: '+x.link;
     var wa='https://wa.me/'+(x.phone||'').replace(/\D/g,'')+'?text='+encodeURIComponent(msg);
     h+='<tr><td>'+esc(x.name)+'</td><td class="num">'+inr(x.total)+'</td><td><div class="linkrow"><code class="hide-sm">'+esc(x.link)+'</code>'+
        '<a class="btn" target="_blank" rel="noopener" href="'+esc(x.link)+'" title="See exactly what '+esc(x.name)+' sees">Open</a> <button onclick="copyLink('+i+')">Copy</button> <a class="btn" target="_blank" href="'+esc(wa)+'">WhatsApp</a></div></td></tr>'});
