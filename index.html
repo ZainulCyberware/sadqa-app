@@ -233,8 +233,9 @@ function overview(admin){
   h+='<section><h2>Sent to '+esc(V.via)+' <span class="count">'+t.length+'</span></h2><div class="card tablecard">';
   if(!t.length) h+='<p class="muted" style="padding:10px">No transfers to '+esc(V.via)+' yet. The '+inr(V.summary.inIndiaInr)+' balance is with Zain in India.</p>';
   else{
-    h+='<table><thead><tr><th>Date</th><th class="num">INR sent</th><th class="num">Received</th><th class="num hide-sm">Fee</th><th>Receipt</th></tr></thead><tbody>';
-    t.forEach(function(x){h+='<tr><td>'+d(x.date)+'</td><td class="num">'+inr(x.inr)+'</td><td class="num"><b>'+(x.received?money(x.received,x.currency):'<span class="muted">pending</span>')+'</b></td><td class="num hide-sm">'+inr(x.fee)+'</td><td>'+rbtn('canada',x.row,x.hasReceipt)+'</td></tr>'});
+    h+='<table><thead><tr><th>Date</th><th class="num">INR sent</th><th class="num">Received</th><th class="num hide-sm">Rate</th><th class="num hide-sm">Fee</th><th class="hide-sm">Reference</th><th>Receipt</th></tr></thead><tbody>';
+    t.forEach(function(x){var rate=x.received?'₹'+(x.inr/x.received).toFixed(2)+' / '+esc(x.currency):'';
+      h+='<tr><td>'+d(x.date)+'</td><td class="num">'+inr(x.inr)+'</td><td class="num"><b>'+(x.received?money(x.received,x.currency):'<span class="muted">pending</span>')+'</b></td><td class="num hide-sm small">'+rate+'</td><td class="num hide-sm">'+inr(x.fee)+'</td><td class="hide-sm small">'+esc(x.ref)+(x.notes?'<div class="muted">'+esc(x.notes)+'</div>':'')+'</td><td>'+rbtn('canada',x.row,x.hasReceipt)+'</td></tr>'});
     h+='</tbody></table>';
   }
   return h+'</div></section>';
