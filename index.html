@@ -81,8 +81,46 @@
   .modal iframe{width:100%;height:70vh;border:0}
   .linkrow{display:flex;gap:6px;align-items:center}
   .linkrow code{font-size:11.5px;color:var(--muted);max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:inline-block}
+  /* calendar */
+  .cal-h{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+  .cal-h b{font-size:16px}
+  .cal-g{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+  .cal-g .wd{font-size:11px;color:var(--muted);text-align:center;text-transform:uppercase;letter-spacing:.04em;padding:2px 0}
+  .day{min-height:70px;border:1px solid var(--line);border-radius:10px;padding:4px 5px;background:#fff;cursor:pointer;display:flex;flex-direction:column;gap:3px;text-align:left;font:inherit;color:inherit}
+  .day.blank{border:0;background:none;cursor:default}
+  .day.today{border-color:var(--green-2)}
+  .day.sel{background:var(--green-soft);border-color:var(--green)}
+  .day.has{background:#fdfbf6}
+  .day .n{font-size:12px;color:var(--muted);font-weight:600}
+  .mk{display:flex;align-items:center;gap:4px;font-size:11px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .mk em{font-style:normal}
+  .mk i{flex:none;width:8px;height:8px;border-radius:50%;display:inline-block}
+  .mk.d i,.lg .d{background:var(--green-2)} .mk.c i,.lg .c{background:var(--gold)} .mk.a i,.lg .a{background:#3b6ea5}
+  .mk.me{font-weight:700;color:#6d4f12}
+  .legend{display:flex;flex-wrap:wrap;gap:12px;font-size:12px;color:var(--muted);margin:10px 0 0}
+  .legend .lg{width:9px;height:9px;border-radius:50%;display:inline-block;margin-right:5px}
+  .mstrip{display:flex;gap:6px;overflow-x:auto;padding:2px 0 10px}
+  .mstrip button{flex:none;border-radius:10px;padding:5px 10px;font-size:12.5px;display:flex;flex-direction:column;align-items:center;gap:3px}
+  .mstrip button.on{border-color:var(--green);background:var(--green-soft)}
+  .mstrip .dots{display:flex;gap:3px}.mstrip .dots i{width:7px;height:7px;border-radius:50%;background:#e2dccf}
+  .mstrip .dots i.d{background:var(--green-2)}.mstrip .dots i.c{background:var(--gold)}.mstrip .dots i.a{background:#3b6ea5}
+  .rec{margin-top:12px}
+  .rec .step{display:grid;grid-template-columns:22px 1fr;gap:8px;padding:10px 2px;border-top:1px solid var(--line)}
+  .rec .step:first-of-type{border-top:0}
+  .rec .step>i{width:12px;height:12px;border-radius:50%;margin-top:5px}
+  .rec .step>i.d{background:var(--green-2)}.rec .step>i.c{background:var(--gold)}.rec .step>i.a{background:#3b6ea5}
+  .rec .ttl{font-weight:600}
+  .rec .line{font-size:13.5px;margin-top:3px}
+  .rec .chips{padding:6px 0 0}
+  .pending{color:var(--red);font-size:13px;margin-top:4px}
+  /* row actions */
+  .acts{white-space:nowrap}
+  .acts .del{color:var(--red)}
+  input.dt{padding:4px 6px;font-size:13px;width:auto;border-color:#ead7a8;background:#fffaf0}
+  .hint{font-size:12px;color:var(--muted);min-height:16px}
+  .hint.ok{color:var(--green)} .hint.bad{color:var(--red)}
   footer{margin-top:34px;color:var(--muted);font-size:12.5px;text-align:center}
-  @media (max-width:560px){ .wrap{padding:14px 12px 50px} .stat{padding:12px} .stat .val{font-size:20px} .node{min-width:130px} .brand p{font-size:14px} th,td{padding:8px 6px} .hide-sm{display:none} }
+  @media (max-width:560px){ .day{min-height:48px;padding:3px} .mk em{display:none} .mk{gap:2px} .day .mks{display:flex;flex-wrap:wrap;gap:2px} .wrap{padding:14px 12px 50px} .stat{padding:12px} .stat .val{font-size:20px} .node{min-width:130px} .brand p{font-size:14px} th,td{padding:8px 6px} .hide-sm{display:none} }
 </style>
 </head>
 <body>
@@ -163,6 +201,8 @@ function render(){
     h+='<p class="small muted" style="margin:8px 2px 0">Estimated total balance ≈ '+money(usdTotal,'USD')+' (at ₹'+s.inrPerUsd+' per USD)</p>';
   }
 
+  h+=calendar();
+
   // flow
   h+='<section><h2>How the money moves</h2><div class="flow">'+
     node('Step 1','Family & friends',inr(s.collectedInr),'collected')+arr()+
@@ -189,8 +229,98 @@ function render(){
 function stat(l,v,sub,cls){return '<div class="card stat '+(cls||'')+'"><div class="lbl">'+l+'</div><div class="val">'+v+'</div><div class="sub">'+(sub||'')+'</div></div>'}
 function node(t,n,a,s){return '<div class="node"><div class="t">'+t+'</div><div class="n">'+n+'</div><div class="a">'+a+'</div><div class="s">'+s+'</div></div>'}
 function arr(){return '<div class="arrow">→</div>'}
-function rbtn(kind,row,has){return has?'<button class="link" onclick="viewReceipt(\''+kind+'\','+row+')">View</button>':
-  (V.role==='admin'?'<button class="link" onclick="pickAttach(\''+kind+'\','+row+')">Attach…</button>':'<span class="muted small">—</span>')}
+function rbtn(kind,row,has){
+  var a=V.role==='admin', k='\''+kind+'\','+row;
+  if(has) return '<span class="acts"><button class="link" onclick="viewReceipt('+k+')">View</button>'+
+    (a?'<button class="link" onclick="pickAttach('+k+')" title="Replace with another file">Replace</button><button class="link del" onclick="delReceipt('+k+')">Delete</button>':'')+'</span>';
+  return a?'<button class="link" onclick="pickAttach('+k+')">Attach…</button>':'<span class="muted small">—</span>';
+}
+/* Date of payment: admin can set it on entries without a receipt; with a receipt it comes from the receipt. */
+function dcell(kind,row,date,has){
+  if(V.role!=='admin') return d(date);
+  var k='\''+kind+'\','+row;
+  if(has) return d(date)+' <button class="link small" title="Change date" onclick="editDate(this,'+k+',\''+esc(date)+'\')">✎</button>';
+  return '<input type="date" class="dt" value="'+esc(date)+'" title="Date of payment" onchange="saveDate('+k+',this.value)">';
+}
+
+/* ---------- monthly calendar ---------- */
+var CAL=null, CAL_DAY=null;
+function calEvents(){
+  var admin=V.role==='admin', ev=[];
+  (admin?(V.donations||[]):(V.all||[])).forEach(function(x){ev.push({k:'d',date:x.date,amount:x.amount,who:admin?x.donor:'',mine:!!x.mine})});
+  (V.transfers||[]).forEach(function(x){ev.push({k:'c',date:x.date,x:x})});
+  (V.payouts||[]).forEach(function(x){ev.push({k:'a',date:x.date,x:x})});
+  return ev.filter(function(e){return /^\d{4}-\d{2}-\d{2}$/.test(e.date)});
+}
+function shiftMonth(k,n){var p=k.split('-'),t=new Date(+p[0],+p[1]-1+n,1);return t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')}
+function setCal(m,day){CAL=m;CAL_DAY=day||null;render()}
+function pickDay(day){CAL_DAY=(CAL_DAY===day?null:day);render()}
+
+function calendar(){
+  var ev=calEvents(), now=today().slice(0,7), admin=V.role==='admin';
+  var ms={};ev.forEach(function(e){ms[monthKey(e.date)]=1});
+  var mk=Object.keys(ms).sort();
+  if(!CAL) CAL=(ms[now]||!mk.length)?now:mk[mk.length-1];
+
+  var h='<section><h2>Monthly record <span class="count">when everyone paid, and when the money moved</span></h2><div class="card">';
+  // month strip: one chip per month since the first entry, with a dot per step
+  var first=mk.length?mk[0]:now, last=mk.length&&mk[mk.length-1]>now?mk[mk.length-1]:now, strip=[];
+  for(var m=first;m<=last&&strip.length<36;m=shiftMonth(m,1)) strip.push(m);
+  if(strip.length>1){
+    h+='<div class="mstrip">'+strip.map(function(m){
+      var has={d:0,c:0,a:0};ev.forEach(function(e){if(monthKey(e.date)===m)has[e.k]=1});
+      var p=m.split('-'),lbl=new Date(+p[0],+p[1]-1,1).toLocaleDateString('en-GB',{month:'short',year:'2-digit'});
+      return '<button class="'+(m===CAL?'on':'')+'" onclick="setCal(\''+m+'\')">'+lbl+'<span class="dots"><i class="'+(has.d?'d':'')+'"></i><i class="'+(has.c?'c':'')+'"></i><i class="'+(has.a?'a':'')+'"></i></span></button>'}).join('')+'</div>';
+  }
+  h+='<div class="cal-h"><button onclick="setCal(shiftMonth(CAL,-1))" aria-label="Previous month">‹</button><b>'+monthName(CAL)+'</b><button onclick="setCal(shiftMonth(CAL,1))" aria-label="Next month">›</button></div>';
+
+  var p=CAL.split('-'), y=+p[0], mo=+p[1];
+  var off=(new Date(y,mo-1,1).getDay()+6)%7, days=new Date(y,mo,0).getDate(), td=today();
+  h+='<div class="cal-g">'+['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(function(w){return '<div class="wd">'+w+'</div>'}).join('');
+  for(var i=0;i<off;i++) h+='<div class="day blank"></div>';
+  for(var dd=1;dd<=days;dd++){
+    var iso=CAL+'-'+String(dd).padStart(2,'0');
+    var de=ev.filter(function(e){return e.date===iso});
+    var dn=de.filter(function(e){return e.k==='d'}), mine=dn.some(function(e){return e.mine});
+    var mks='';
+    if(dn.length) mks+='<span class="mk d'+(mine?' me':'')+'"><i></i><em>'+(mine?'You paid':dn.length+' paid')+'</em></span>';
+    de.filter(function(e){return e.k==='c'}).forEach(function(){mks+='<span class="mk c"><i></i><em>To '+esc(V.via)+'</em></span>'});
+    de.filter(function(e){return e.k==='a'}).forEach(function(){mks+='<span class="mk a"><i></i><em>To '+esc(V.beneficiary)+'</em></span>'});
+    h+='<button class="day'+(de.length?' has':'')+(iso===td?' today':'')+(iso===CAL_DAY?' sel':'')+'" onclick="pickDay(\''+iso+'\')"><span class="n">'+dd+'</span><span class="mks">'+mks+'</span></button>';
+  }
+  h+='</div>';
+  h+='<div class="legend"><span><i class="lg d"></i>Donors paid</span><span><i class="lg c"></i>Zain (India) → '+esc(V.via)+'</span><span><i class="lg a"></i>'+esc(V.via)+' → '+esc(V.beneficiary)+'</span></div>';
+
+  // record for the month (or the chosen day)
+  var sel=CAL_DAY&&monthKey(CAL_DAY)===CAL?CAL_DAY:null;
+  var list=ev.filter(function(e){return sel?e.date===sel:monthKey(e.date)===CAL}).sort(by('date',1));
+  var dn=list.filter(function(e){return e.k==='d'}), cn=list.filter(function(e){return e.k==='c'}), an=list.filter(function(e){return e.k==='a'});
+  var tot=0;dn.forEach(function(e){tot+=e.amount});
+  h+='<div class="rec"><div class="small muted" style="margin:4px 2px">'+(sel?'Showing '+d(sel)+' · <button class="link" onclick="pickDay(null)">show whole month</button>':'Tap a day to see only that day')+'</div>';
+
+  h+='<div class="step"><i class="d"></i><div><div class="ttl">Donors paid'+(dn.length?' · '+dn.length+' payment'+(dn.length===1?'':'s')+' · '+inr(tot):'')+'</div>';
+  if(!dn.length) h+='<div class="line muted">No payments recorded '+(sel?'on this day':'this month')+'.</div>';
+  else h+='<div class="chips">'+dn.map(function(e){return '<span class="chip'+(e.mine?' me':'')+'">'+(admin?esc(e.who)+' · ':'')+inr(e.amount)+(e.mine?' · you':'')+(sel?'':' · '+d(e.date).replace(/ \d{4}$/,''))+'</span>'}).join('')+'</div>';
+  if(!sel&&admin){
+    var paid={};dn.forEach(function(e){paid[String(e.who).toLowerCase().trim()]=1});
+    var notYet=(V.donors||[]).filter(function(x){return !paid[String(x.name).toLowerCase().trim()]}).map(function(x){return esc(x.name)});
+    if(notYet.length&&V.donors.length) h+='<div class="pending">Not paid yet this month ('+notYet.length+'): '+notYet.join(', ')+'</div>';
+    else if(V.donors&&V.donors.length) h+='<div class="line" style="color:var(--green)">Everyone has paid this month ✓</div>';
+  }
+  if(!sel&&!admin&&!dn.some(function(e){return e.mine})) h+='<div class="line muted">No payment from you recorded this month.</div>';
+  h+='</div></div>';
+
+  h+='<div class="step"><i class="c"></i><div><div class="ttl">Zain (India) → '+esc(V.via)+'</div>';
+  if(!cn.length) h+='<div class="line muted">No transfer '+(sel?'on this day':'this month')+'.</div>';
+  cn.forEach(function(e){var x=e.x;h+='<div class="line"><b>'+d(x.date)+'</b>: '+inr(x.inr)+' sent → '+(x.received?'<b>'+money(x.received,x.currency)+'</b> received (₹'+(x.inr/x.received).toFixed(2)+' per '+esc(x.currency)+')':'<span class="muted">amount received pending</span>')+(x.fee?' · fee '+inr(x.fee):'')+(x.hasReceipt?' · <button class="link" onclick="viewReceipt(\'canada\','+x.row+')">receipt</button>':'')+'</div>'});
+  h+='</div></div>';
+
+  h+='<div class="step"><i class="a"></i><div><div class="ttl">'+esc(V.via)+' → '+esc(V.beneficiary)+'</div>';
+  if(!an.length) h+='<div class="line muted">Nothing sent '+(sel?'on this day':'this month')+'.</div>';
+  an.forEach(function(e){var x=e.x;h+='<div class="line"><b>'+d(x.date)+'</b>: <b>'+money(x.amount,x.currency)+'</b> sent'+(x.fee?' + '+money(x.fee,x.currency)+' bank fee':'')+(x.ref?' · '+esc(x.ref):'')+(x.hasReceipt?' · <button class="link" onclick="viewReceipt(\'amani\','+x.row+')">receipt</button>':'')+'</div>'});
+  h+='</div></div></div>';
+  return h+'</div></section>';
+}
 
 function myContributions(){
   var m=V.mine||[];
@@ -223,7 +353,7 @@ function overview(admin){
   if(!p.length) h+='<p class="muted" style="padding:10px">Nothing sent yet.</p>';
   else{
     h+='<table><thead><tr><th>Date</th><th class="num">Amount</th><th class="num hide-sm">Bank fee</th><th class="hide-sm">Reference</th><th>Receipt</th></tr></thead><tbody>';
-    p.forEach(function(x){h+='<tr><td>'+d(x.date)+'</td><td class="num"><b>'+money(x.amount,x.currency)+'</b></td><td class="num hide-sm">'+money(x.fee,x.currency)+'</td><td class="hide-sm small">'+esc(x.ref)+(x.notes?'<div class="muted">'+esc(x.notes)+'</div>':'')+'</td><td>'+rbtn('amani',x.row,x.hasReceipt)+'</td></tr>'});
+    p.forEach(function(x){h+='<tr><td>'+dcell('amani',x.row,x.date,x.hasReceipt)+'</td><td class="num"><b>'+money(x.amount,x.currency)+'</b></td><td class="num hide-sm">'+money(x.fee,x.currency)+'</td><td class="hide-sm small">'+esc(x.ref)+(x.notes?'<div class="muted">'+esc(x.notes)+'</div>':'')+'</td><td>'+rbtn('amani',x.row,x.hasReceipt)+'</td></tr>'});
     h+='</tbody></table>';
   }
   h+='</div></section>';
@@ -235,7 +365,7 @@ function overview(admin){
   else{
     h+='<table><thead><tr><th>Date</th><th class="num">INR sent</th><th class="num">Received</th><th class="num hide-sm">Rate</th><th class="num hide-sm">Fee</th><th class="hide-sm">Reference</th><th>Receipt</th></tr></thead><tbody>';
     t.forEach(function(x){var rate=x.received?'₹'+(x.inr/x.received).toFixed(2)+' / '+esc(x.currency):'';
-      h+='<tr><td>'+d(x.date)+'</td><td class="num">'+inr(x.inr)+'</td><td class="num"><b>'+(x.received?money(x.received,x.currency):'<span class="muted">pending</span>')+'</b></td><td class="num hide-sm small">'+rate+'</td><td class="num hide-sm">'+inr(x.fee)+'</td><td class="hide-sm small">'+esc(x.ref)+(x.notes?'<div class="muted">'+esc(x.notes)+'</div>':'')+'</td><td>'+rbtn('canada',x.row,x.hasReceipt)+'</td></tr>'});
+      h+='<tr><td>'+dcell('canada',x.row,x.date,x.hasReceipt)+'</td><td class="num">'+inr(x.inr)+'</td><td class="num"><b>'+(x.received?money(x.received,x.currency):'<span class="muted">pending</span>')+'</b></td><td class="num hide-sm small">'+rate+'</td><td class="num hide-sm">'+inr(x.fee)+'</td><td class="hide-sm small">'+esc(x.ref)+(x.notes?'<div class="muted">'+esc(x.notes)+'</div>':'')+'</td><td>'+rbtn('canada',x.row,x.hasReceipt)+'</td></tr>'});
     h+='</tbody></table>';
   }
   return h+'</div></section>';
@@ -243,8 +373,8 @@ function overview(admin){
 
 function adminDonations(){
   var rows=(V.donations||[]).slice().sort(by('date',-1));
-  var h='<section><h2>Donations with names <span class="count">'+rows.length+' · only you can see this</span></h2><div class="card tablecard"><table><thead><tr><th>Date</th><th>Donor</th><th class="num">Amount</th><th class="hide-sm">Mode / Ref</th><th>Receipt</th></tr></thead><tbody>';
-  rows.forEach(function(x){h+='<tr><td>'+d(x.date)+'</td><td>'+esc(x.donor)+'</td><td class="num"><b>'+inr(x.amount)+'</b></td><td class="hide-sm small">'+esc([x.mode,x.ref].filter(Boolean).join(' · '))+'</td><td>'+rbtn('donations',x.row,x.hasReceipt)+'</td></tr>'});
+  var h='<section><h2>Donations with names <span class="count">'+rows.length+' · only you can see this</span></h2><div class="card tablecard"><p class="small muted" style="margin:6px 8px">Date of payment: attach a receipt and the date is read from it, or pick the date yourself.</p><table><thead><tr><th>Date</th><th>Donor</th><th class="num">Amount</th><th class="hide-sm">Mode / Ref</th><th>Receipt</th></tr></thead><tbody>';
+  rows.forEach(function(x){h+='<tr><td>'+dcell('donations',x.row,x.date,x.hasReceipt)+'</td><td>'+esc(x.donor)+'</td><td class="num"><b>'+inr(x.amount)+'</b></td><td class="hide-sm small">'+esc([x.mode,x.ref].filter(Boolean).join(' · '))+'</td><td>'+rbtn('donations',x.row,x.hasReceipt)+'</td></tr>'});
   return h+'</tbody></table></div></section>';
 }
 
@@ -265,30 +395,30 @@ function adminForms(){
   var names=(V.donors||[]).map(function(x){return '<option value="'+esc(x.name)+'">'}).join('');
   return '<section class="forms">'+
   '<div class="card"><h3>1 · Donation received</h3><form class="entry" onsubmit="return submitForm(this,\'addDonation\')">'+
-    '<label>Date<input type="date" name="date" value="'+today()+'" required></label>'+
+    '<label>Date of payment<input type="date" name="date"><span class="hint">Read from the receipt when you attach one</span></label>'+
     '<label>Donor<input name="donor" list="dl" required placeholder="Type a name"><datalist id="dl">'+names+'</datalist></label>'+
     '<label>Amount (₹)<input type="number" name="amount" min="1" step="any" required></label>'+
     '<label>Mode<select name="mode"><option>UPI</option><option>Bank transfer</option><option>Cash</option><option>Other</option></select></label>'+
     '<label>Reference<input name="ref" placeholder="UPI / txn id"></label>'+
-    '<label>Receipt (image or PDF)<input type="file" name="file" accept="image/*,application/pdf"></label>'+
+    '<label>Receipt (image or PDF)<input type="file" name="file" accept="image/*,application/pdf" onchange="autoDate(this)"></label>'+
     '<label style="grid-column:1/-1">Notes<input name="notes"></label>'+
     '<button class="primary">Save donation</button></form></div>'+
   '<div class="card"><h3>2 · Sent to '+esc(V.via)+'</h3><form class="entry" onsubmit="return submitForm(this,\'addTransfer\')">'+
-    '<label>Date<input type="date" name="date" value="'+today()+'" required></label>'+
+    '<label>Date of payment<input type="date" name="date"><span class="hint">Read from the receipt when you attach one</span></label>'+
     '<label>INR sent (₹)<input type="number" name="inr" min="1" step="any" required></label>'+
     '<label>Amount received<input type="number" name="received" min="0" step="any" placeholder="e.g. 395.20"></label>'+
     '<label>Currency received<select name="currency"><option>USD</option><option>CAD</option></select></label>'+
     '<label>Transfer fee (₹)<input type="number" name="fee" min="0" step="any" value="0"></label>'+
     '<label>Reference<input name="ref"></label>'+
-    '<label>Receipt<input type="file" name="file" accept="image/*,application/pdf"></label>'+
+    '<label>Receipt<input type="file" name="file" accept="image/*,application/pdf" onchange="autoDate(this)"></label>'+
     '<button class="primary">Save transfer</button></form></div>'+
   '<div class="card"><h3>3 · Sent to '+esc(V.beneficiary)+'</h3><form class="entry" onsubmit="return submitForm(this,\'addPayout\')">'+
-    '<label>Date<input type="date" name="date" value="'+today()+'" required></label>'+
+    '<label>Date of payment<input type="date" name="date"><span class="hint">Read from the receipt when you attach one</span></label>'+
     '<label>Amount sent<input type="number" name="amount" min="1" step="any" required></label>'+
     '<label>Currency<select name="currency"><option>USD</option><option>CAD</option></select></label>'+
     '<label>Bank fee<input type="number" name="fee" min="0" step="any" value="40"></label>'+
     '<label>Reference<input name="ref" placeholder="Wire tracking number"></label>'+
-    '<label>Receipt<input type="file" name="file" accept="image/*,application/pdf"></label>'+
+    '<label>Receipt<input type="file" name="file" accept="image/*,application/pdf" onchange="autoDate(this)"></label>'+
     '<label style="grid-column:1/-1">Notes<input name="notes"></label>'+
     '<button class="primary">Save payout</button></form></div>'+
   '<p class="note">Everything you save here goes into the Google Sheet. You can also edit the Sheet directly — the page picks up changes on the next refresh. Receipts are stored in a private Drive folder.</p>'+
@@ -308,9 +438,15 @@ function readFile(f){
 }
 
 function submitForm(form,fn){
-  var btn=form.querySelector('button');btn.disabled=true;btn.textContent='Saving…';
+  var btn=form.querySelector('button');
   var data={};Array.prototype.forEach.call(form.elements,function(el){if(el.name&&el.type!=='file')data[el.name]=el.value});
   var fileEl=form.querySelector('input[type=file]');
+  if(!data.date&&!(fileEl&&fileEl.files[0])){toast('Enter the date of payment, or attach a receipt');form.date.focus();return false}
+  if(fileEl&&fileEl.files[0]&&form._ocr){
+    var w=receiptWarnings(form._ocr,data.amount||data.inr,data.donor);
+    if(w.length&&!confirm('Please check the receipt: '+w.join('; and ')+'.\n\nSave anyway?')) return false;
+  }
+  btn.disabled=true;btn.textContent='Saving…';
   readFile(fileEl&&fileEl.files[0]).then(function(file){data.file=file;return call(fn,KEY,data)})
     .then(function(){toast('Saved ✓');TAB='overview';load()})
     .catch(function(e){alertBox(e);btn.disabled=false;btn.textContent='Try again'});
@@ -323,9 +459,47 @@ function submitDonor(form){
 
 function pickAttach(kind,row){
   var inp=document.createElement('input');inp.type='file';inp.accept='image/*,application/pdf';
-  inp.onchange=function(){toast('Uploading…');readFile(inp.files[0]).then(function(f){return call('attachReceipt',KEY,kind,row,f)})
-    .then(function(){toast('Receipt attached ✓');load()}).catch(alertBox)};
+  inp.onchange=function(){toast('Uploading and reading the date…');readFile(inp.files[0]).then(function(f){return call('attachReceipt',KEY,kind,row,f)})
+    .then(function(r){
+      var msg='Receipt attached ✓';
+      if(r&&r.fromReceipt&&r.date!==r.previous) msg+=' · date set to '+d(r.date)+' from the receipt';
+      else if(r&&!r.fromReceipt) msg+=' · no date found on it, set the date yourself';
+      if(r&&r.warnings&&r.warnings.length) alert('Receipt attached, but please check: '+r.warnings.join('; and ')+'.\n\nIf it is the wrong file, use Replace or Delete.');
+      toast(msg);load()}).catch(alertBox)};
   inp.click();
+}
+function delReceipt(kind,row){
+  if(!confirm('Delete this receipt? It moves to the Drive trash and can be restored from there for 30 days.')) return;
+  toast('Deleting…');call('removeReceipt',KEY,kind,row).then(function(){toast('Receipt deleted');load()}).catch(alertBox);
+}
+function saveDate(kind,row,v){
+  if(!v) return;
+  call('setEntryDate',KEY,kind,row,v).then(function(){toast('Date saved: '+d(v));load()}).catch(alertBox);
+}
+function editDate(btn,kind,row,v){
+  var td=btn.parentNode;
+  td.innerHTML='<input type="date" class="dt" value="'+esc(v)+'" onchange="saveDate(\''+kind+'\','+row+',this.value)">';
+  td.querySelector('input').focus();
+}
+function receiptWarnings(text,amount,donor){
+  var w=[],digits=String(text).replace(/[,\s]/g,''),a=Number(amount);
+  if(a>0&&![String(a),a.toFixed(2)].some(function(f){return new RegExp('(^|[^0-9.])'+f.replace('.','\\.')+'(?![0-9])').test(digits)}))
+    w.push('it does not seem to show the amount '+a.toLocaleString('en-IN'));
+  if(donor){var skip={bhai:1,uncle:1,aunty:1,syed:1,mohammad:1,mohammed:1,md:1},low=String(text).toLowerCase();
+    var words=String(donor).toLowerCase().split(/\s+/).filter(function(x){return x.length>=3&&!skip[x]});
+    if(words.length&&!words.some(function(x){return low.indexOf(x)>=0})) w.push('the name "'+donor+'" is not on it');}
+  return w;
+}
+function autoDate(inp){
+  var form=inp.form, hint=form.querySelector('.hint'), btn=form.querySelector('button');
+  if(!inp.files[0]){hint.className='hint';hint.textContent='Read from the receipt when you attach one';return}
+  hint.className='hint';hint.textContent='Reading the date from the receipt…';btn.disabled=true;
+  readFile(inp.files[0]).then(function(f){return call('readReceipt',KEY,f)}).then(function(r){
+    form._ocr=r&&r.text||'';
+    if(r&&r.date){form.date.value=r.date;hint.className='hint ok';hint.textContent='Read from receipt: '+d(r.date)+'. Change it if wrong.'}
+    else{hint.className='hint bad';hint.textContent='No date found on the receipt. Please enter it.'}
+  }).catch(function(){hint.className='hint bad';hint.textContent='Could not read the receipt. Please enter the date.'})
+    .then(function(){btn.disabled=false});
 }
 
 function copyLink(i){
