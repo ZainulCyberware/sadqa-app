@@ -181,16 +181,16 @@ function load(){
 
 /* ---------- rendering ---------- */
 function render(){
-  var s=V.summary, admin=V.role==='admin';
+  var s=V.summary, admin=V.role==='admin', pub=V.role==='public';
   var h='';
   h+='<header><div class="brand"><div class="ar">إنفاق</div><h1>Infaq for '+esc(V.beneficiary)+'</h1><div class="small muted" style="margin-top:2px">Zakat &amp; Sadqa · spending in the way of Allah</div>'+
-     '<p>'+(admin?'Admin view — you can see names and add entries':'Assalamu alaikum, '+esc(V.name)+'. JazakAllah khair for your support.')+'</p></div>'+
-     '<span class="pill'+(admin?' gold':'')+'">'+(admin?'Admin':'Private link · '+esc(V.name))+'</span></header>';
+     '<p>'+(admin?'Admin view — you can see names and add entries':pub?'Campaign overview. Who gave and how much each person gave stay private.':'Assalamu alaikum, '+esc(V.name)+'. JazakAllah khair for your support.')+'</p></div>'+
+     '<span class="pill'+(admin?' gold':'')+'">'+(admin?'Admin':pub?'Campaign overview':'Private link · '+esc(V.name))+'</span></header>';
 
   // stats
   var mineTotal=0;(V.mine||[]).forEach(function(x){mineTotal+=x.amount});
   h+='<div class="grid">';
-  if(!admin) h+=stat('Your total contribution',inr(mineTotal),(V.mine||[]).length+' payment'+((V.mine||[]).length===1?'':'s'),'hero');
+  if(!admin&&!pub) h+=stat('Your total contribution',inr(mineTotal),(V.mine||[]).length+' payment'+((V.mine||[]).length===1?'':'s'),'hero');
   h+=stat('Total collected',inr(s.collectedInr),'from '+s.donorCount+' donors');
   h+=stat('Balance with Zain (India)',inr(s.inIndiaInr),'not yet sent to '+esc(V.via));
   h+=stat('Balance with '+esc(V.via),moneyMap(s.atCanada),'ready to send to '+esc(V.beneficiary));
@@ -219,10 +219,10 @@ function render(){
     else if(TAB==='donors') h+=adminDonors();
     else h+=overview(true);
   } else {
-    h+=myContributions();
+    if(!pub) h+=myContributions();
     h+=overview(false);
   }
-  h+='<footer>Updated '+d(s.updated)+' · Names of other donors are never shown.</footer>';
+  h+='<footer>Updated '+d(s.updated)+' · '+(pub?'Names and individual amounts are never shown. Each contributor can see their own giving with their private link.':'Names of other donors are never shown.')+'</footer>';
   document.getElementById('app').innerHTML=h;
 }
 
@@ -247,7 +247,8 @@ function dcell(kind,row,date,has){
 var CAL=null, CAL_DAY=null;
 function calEvents(){
   var admin=V.role==='admin', ev=[];
-  (admin?(V.donations||[]):(V.all||[])).forEach(function(x){ev.push({k:'d',date:x.date,amount:x.amount,who:admin?x.donor:'',mine:!!x.mine})});
+  if(V.role==='public') (V.days||[]).forEach(function(x){ev.push({k:'d',date:x.date,count:x.count,amount:0})});
+  else (admin?(V.donations||[]):(V.all||[])).forEach(function(x){ev.push({k:'d',date:x.date,amount:x.amount,who:admin?x.donor:'',mine:!!x.mine})});
   (V.transfers||[]).forEach(function(x){ev.push({k:'c',date:x.date,x:x})});
   (V.payouts||[]).forEach(function(x){ev.push({k:'a',date:x.date,x:x})});
   return ev.filter(function(e){return /^\d{4}-\d{2}-\d{2}$/.test(e.date)});
@@ -281,9 +282,9 @@ function calendar(){
   for(var dd=1;dd<=days;dd++){
     var iso=CAL+'-'+String(dd).padStart(2,'0');
     var de=ev.filter(function(e){return e.date===iso});
-    var dn=de.filter(function(e){return e.k==='d'}), mine=dn.some(function(e){return e.mine});
+    var dn=de.filter(function(e){return e.k==='d'}), mine=dn.some(function(e){return e.mine}), nc=0;dn.forEach(function(e){nc+=e.count||1});
     var mks='';
-    if(dn.length) mks+='<span class="mk d'+(mine?' me':'')+'"><i></i><em>'+(mine?'You paid':dn.length+' paid')+'</em></span>';
+    if(dn.length) mks+='<span class="mk d'+(mine?' me':'')+'"><i></i><em>'+(mine?'You paid':nc+' paid')+'</em></span>';
     de.filter(function(e){return e.k==='c'}).forEach(function(){mks+='<span class="mk c"><i></i><em>To '+esc(V.via)+'</em></span>'});
     de.filter(function(e){return e.k==='a'}).forEach(function(){mks+='<span class="mk a"><i></i><em>To '+esc(V.beneficiary)+'</em></span>'});
     h+='<button class="day'+(de.length?' has':'')+(iso===td?' today':'')+(iso===CAL_DAY?' sel':'')+'" onclick="pickDay(\''+iso+'\')"><span class="n">'+dd+'</span><span class="mks">'+mks+'</span></button>';
@@ -295,11 +296,14 @@ function calendar(){
   var sel=CAL_DAY&&monthKey(CAL_DAY)===CAL?CAL_DAY:null;
   var list=ev.filter(function(e){return sel?e.date===sel:monthKey(e.date)===CAL}).sort(by('date',1));
   var dn=list.filter(function(e){return e.k==='d'}), cn=list.filter(function(e){return e.k==='c'}), an=list.filter(function(e){return e.k==='a'});
-  var tot=0;dn.forEach(function(e){tot+=e.amount});
+  var tot=0,cnt=0;dn.forEach(function(e){tot+=e.amount;cnt+=e.count||1});
+  var pub=V.role==='public';
+  if(pub&&!sel){(V.monthly||[]).forEach(function(m){if(m.month===CAL)tot=m.total})}
   h+='<div class="rec"><div class="small muted" style="margin:4px 2px">'+(sel?'Showing '+d(sel)+' · <button class="link" onclick="pickDay(null)">show whole month</button>':'Tap a day to see only that day')+'</div>';
 
-  h+='<div class="step"><i class="d"></i><div><div class="ttl">Donors paid'+(dn.length?' · '+dn.length+' payment'+(dn.length===1?'':'s')+' · '+inr(tot):'')+'</div>';
+  h+='<div class="step"><i class="d"></i><div><div class="ttl">Donors paid'+(cnt?' · '+cnt+' payment'+(cnt===1?'':'s')+(pub&&sel?'':' · '+inr(tot)):'')+'</div>';
   if(!dn.length) h+='<div class="line muted">No payments recorded '+(sel?'on this day':'this month')+'.</div>';
+  else if(pub) h+='<div class="line muted">Names and individual amounts are private.</div>';
   else h+='<div class="chips">'+dn.map(function(e){return '<span class="chip'+(e.mine?' me':'')+'">'+(admin?esc(e.who)+' · ':'')+inr(e.amount)+(e.mine?' · you':'')+(sel?'':' · '+d(e.date).replace(/ \d{4}$/,''))+'</span>'}).join('')+'</div>';
   if(!sel&&admin){
     var paid={};dn.forEach(function(e){paid[String(e.who).toLowerCase().trim()]=1});
@@ -307,7 +311,7 @@ function calendar(){
     if(notYet.length&&V.donors.length) h+='<div class="pending">Not paid yet this month ('+notYet.length+'): '+notYet.join(', ')+'</div>';
     else if(V.donors&&V.donors.length) h+='<div class="line" style="color:var(--green)">Everyone has paid this month ✓</div>';
   }
-  if(!sel&&!admin&&!dn.some(function(e){return e.mine})) h+='<div class="line muted">No payment from you recorded this month.</div>';
+  if(!sel&&!admin&&!pub&&!dn.some(function(e){return e.mine})) h+='<div class="line muted">No payment from you recorded this month.</div>';
   h+='</div></div>';
 
   h+='<div class="step"><i class="c"></i><div><div class="ttl">Zain (India) → '+esc(V.via)+'</div>';
@@ -335,6 +339,14 @@ function myContributions(){
 function overview(admin){
   var h='';
   // anonymised contributions by month (donor view) / names hidden for admin overview too
+  if(V.role==='public'){
+    var mo=(V.monthly||[]).slice().sort(by('month',-1));
+    h+='<section><h2>Contributions by month <span class="count">totals only</span></h2>';
+    if(!mo.length) h+='<div class="card muted">No contributions yet.</div>';
+    mo.forEach(function(m){h+='<div class="card month" style="padding:0"><div class="month-h" style="padding-bottom:10px"><b>'+monthName(m.month)+'</b><span class="muted small">'+m.count+' contribution'+(m.count===1?'':'s')+' · <b style="color:var(--ink)">'+inr(m.total)+'</b></span></div></div>'});
+    h+='</section>';
+    return h+payoutsAndTransfers();
+  }
   var list=admin?(V.donations||[]).map(function(x){return{date:x.date,amount:x.amount,mine:false}}):(V.all||[]);
   var by_={};list.forEach(function(x){var k=monthKey(x.date);(by_[k]=by_[k]||[]).push(x)});
   var months=Object.keys(by_).sort().reverse();
@@ -346,7 +358,11 @@ function overview(admin){
       items.map(function(x){return '<span class="chip'+(x.mine?' me':'')+'">'+inr(x.amount)+(x.mine?' · you':'')+'</span>'}).join('')+'</div></div>';
   });
   h+='</section>';
+  return h+payoutsAndTransfers();
+}
 
+function payoutsAndTransfers(){
+  var h='';
   // payouts
   var p=(V.payouts||[]).slice().sort(by('date',-1));
   h+='<section><h2>Sent to '+esc(V.beneficiary)+' <span class="count">'+p.length+'</span></h2><div class="card tablecard">';
@@ -379,7 +395,10 @@ function adminDonations(){
 }
 
 function adminDonors(){
-  var h='<section><h2>Donor links <span class="count">send each person only their own link</span></h2><div class="card tablecard"><table><thead><tr><th>Donor</th><th class="num">Total</th><th>Private link</th></tr></thead><tbody>';
+  var pmsg='Assalamu alaikum. Here is the overview of our Infaq (Zakat & Sadqa) for '+V.beneficiary+': how much has been collected, what has been sent, and the receipts. Names and individual amounts are kept private. '+V.publicLink;
+  var h='<section><h2>Group link <span class="count">safe to share in family groups</span></h2><div class="card"><p class="small muted" style="margin:0 0 8px">Shows totals, balances, the calendar and the receipts for transfers and payments to '+esc(V.beneficiary)+'. It never shows names or how much any one person gave.</p>'+
+    '<div class="linkrow"><code>'+esc(V.publicLink||'')+'</code> <a class="btn" target="_blank" rel="noopener" href="'+esc(V.publicLink||'')+'">Open</a> <button onclick="copyText(V.publicLink)">Copy</button> <a class="btn" target="_blank" href="https://wa.me/?text='+encodeURIComponent(pmsg)+'">WhatsApp</a></div></div></section>';
+  h+='<section><h2>Donor links <span class="count">send each person only their own link</span></h2><div class="card tablecard"><table><thead><tr><th>Donor</th><th class="num">Total</th><th>Private link</th></tr></thead><tbody>';
   (V.donors||[]).forEach(function(x,i){
     var msg='Assalamu alaikum '+x.name+', here is your private link to see your contributions (Zakat & Sadqa) for '+V.beneficiary+' and the current balance: '+x.link;
     var wa='https://wa.me/'+(x.phone||'').replace(/\D/g,'')+'?text='+encodeURIComponent(msg);
@@ -502,6 +521,10 @@ function autoDate(inp){
     .then(function(){btn.disabled=false});
 }
 
+function copyText(t){
+  (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){toast('Link copied')})
+    .catch(function(){window.prompt('Copy this link:',t)});
+}
 function copyLink(i){
   var t=V.donors[i].link;
   (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){toast('Link copied')})
